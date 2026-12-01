@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: h13/.github/actions/setup-toolchain@146f7b04b4bfbfd7bf935a30879f2ac18dfc4a57 # v1.2.0
+      - uses: h13/.github/actions/setup-toolchain@1e41d76a661e2835b0cf9df2c85d588f9f0308f7 # v3.0.0
 
       - name: Check
         run: pnpm run check

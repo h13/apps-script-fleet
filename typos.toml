@@ -1,0 +1,6 @@
+# Keep spell-fixers away from generated, integrity-checked files.
+# The pre-commit hook runs `typos --force-exclude -w`, which would otherwise
+# "correct" real package names inside lockfiles (e.g. devlop -> develop) and
+# break the checksums recorded in mise.lock.
+[files]
+extend-exclude = ["*.lock", ".mise/"]
