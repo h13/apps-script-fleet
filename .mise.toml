@@ -1,3 +1,6 @@
+[settings]
+lockfile = true
+
 [tools]
 node = "26.13.1"
 pnpm = "12.23.0"

@@ -1,0 +1,4 @@
+# Generated, integrity-checked files: formatters must not rewrite them
+# (checksummed in mise.lock; oxfmt reads this file by default)
+.mise/
+*.lock
