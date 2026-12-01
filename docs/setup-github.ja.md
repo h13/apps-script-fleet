@@ -4,8 +4,7 @@
 
 ## 前提条件
 
-- Node.js >= 24 と pnpm 10
-- [mise](https://mise.jdx.dev/) を使っている場合は `mise install` で自動セットアップ
+- [mise](https://mise.jdx.dev/) — `mise install` で [`.mise.toml`](../.mise.toml) にピン留めされたツールチェーン（Node.js・pnpm）をセットアップ
 - または [Dev Container / Codespaces](#dev-container--codespaces) でローカル環境構築なしで開始可能
 
 ## 初回：Organization の設定

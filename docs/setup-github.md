@@ -4,8 +4,7 @@
 
 ## Prerequisites
 
-- Node.js >= 24 and pnpm 10
-- If you use [mise](https://mise.jdx.dev/), run `mise install`
+- [mise](https://mise.jdx.dev/) — `mise install` sets up the pinned toolchain (Node.js, pnpm) from [`.mise.toml`](../.mise.toml)
 - Or use [Dev Containers / Codespaces](#dev-container--codespaces) for zero local setup
 
 ## One-Time: Organization Setup
