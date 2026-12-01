@@ -9,7 +9,6 @@
     "check": "pnpm run lint && pnpm run lint:css && pnpm run lint:html && pnpm run typecheck && pnpm run test",
     "clean": "rimraf build dist",
     "deploy": "pnpm run check && pnpm run build && cp .clasp-dev.json .clasp.json && clasp push -f",
-    "deploy:prod": "pnpm run check && pnpm run build && cp .clasp-prod.json .clasp.json && clasp push",
     "format": "oxfmt --write .",
     "lint": "oxlint --fix src/ test/",
     "lint:css": "stylelint '**/*.{css,scss,html}' --allow-empty-input",

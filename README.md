@@ -259,7 +259,6 @@ pnpm run deploy
 | `pnpm run check`           | lint + lint:css + lint:html + typecheck + test |
 | `pnpm run build`           | Bundle TypeScript + copy assets to `dist/`     |
 | `pnpm run deploy`          | check → build → deploy to dev                  |
-| `pnpm run deploy:prod`     | check → build → deploy to production           |
 | `pnpm run test -- --watch` | Jest in watch mode                             |
 
 ## Keeping Repos in Sync

@@ -259,7 +259,6 @@ pnpm run deploy
 | `pnpm run check`           | lint + lint:css + lint:html + 型チェック + テスト   |
 | `pnpm run build`           | TypeScript をバンドル + アセットを `dist/` にコピー |
 | `pnpm run deploy`          | check → build → dev にデプロイ                      |
-| `pnpm run deploy:prod`     | check → build → 本番にデプロイ                      |
 | `pnpm run test -- --watch` | Jest のウォッチモード                               |
 
 ## リポジトリの同期
