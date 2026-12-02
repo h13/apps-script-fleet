@@ -135,8 +135,17 @@ Options:
 - `--title "Name"` — Apps Script project title (default: directory name)
 - `--type standalone|sheets|docs|slides|forms` — Apps Script project type (default: `standalone`)
 - `--gcp-project <NUMBER>` — GCP project number to bind (enables Cloud Logging + `clasp run`)
+- `--production-reviewers <team-slug|user>[,...]` / `--development-reviewers …` — required reviewers for the deployment environment
+- `--prevent-self-review` — the user who triggered a deployment cannot approve it
+- `--branch-policy` — restrict both environments' deployments to `main` (matches the `workflow_run`-based cd.yml)
 
 The script creates dev/prod Apps Script projects, deploys initial versions, and sets `CLASP_JSON` + `DEPLOYMENT_ID` on your CI/CD platform. When `--gcp-project` is specified, the projects are bound to the GCP project and `GCP_PROJECT_NUMBER` is set as a CI/CD variable.
+
+Environment protection is per-repo (org rulesets cannot apply it), so the protection options are also available standalone for existing repos:
+
+```bash
+./scripts/configure-environments.sh --production-reviewers script-admins --prevent-self-review --branch-policy
+```
 
 ### Script Properties via CI/CD
 

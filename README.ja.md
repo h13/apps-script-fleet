@@ -135,8 +135,17 @@ Apps Script Fleet は各 Apps Script 機能を独立したリポジトリとし�
 - `--title "名前"` — Apps Script プロジェクト名（デフォルト: ディレクトリ名）
 - `--type standalone|sheets|docs|slides|forms` — Apps Script プロジェクトタイプ（デフォルト: `standalone`）
 - `--gcp-project <番号>` — 紐付ける GCP プロジェクト番号（Cloud Logging + `clasp run` が有効に）
+- `--production-reviewers <team-slug|user>[,...]` / `--development-reviewers …` — デプロイ environment の required reviewers
+- `--prevent-self-review` — デプロイを起こした本人は承認できないようにする
+- `--branch-policy` — 両 environment のデプロイを `main` のみに制限（`workflow_run` 起動の cd.yml に合わせた設定）
 
 スクリプトは dev/prod の Apps Script プロジェクトを作成し、初回デプロイを行い、`CLASP_JSON` + `DEPLOYMENT_ID` を CI/CD プラットフォームに設定します。`--gcp-project` を指定した場合、Apps Script プロジェクトが GCP プロジェクトに紐付けられ、`GCP_PROJECT_NUMBER` が CI/CD 変数として設定されます。
+
+environment の保護設定はリポ単位の設定（org ルールセットでは一括適用不可）のため、保護オプションは既存リポ向けに単体でも実行できます:
+
+```bash
+./scripts/configure-environments.sh --production-reviewers script-admins --prevent-self-review --branch-policy
+```
 
 ### CI/CD 経由の Script Properties 注入
 
