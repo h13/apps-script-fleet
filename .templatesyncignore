@@ -31,6 +31,8 @@
 :!docs/secret-manager.ja.md
 :!docs/webapp-policy.md
 :!docs/webapp-policy.ja.md
+:!docs/governance.md
+:!docs/governance.ja.md
 
 # Scripts
 :!scripts/init.sh
