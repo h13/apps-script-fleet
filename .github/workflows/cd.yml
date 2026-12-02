@@ -40,6 +40,46 @@ jobs:
         env:
           DEPLOY_ENV: ${{ github.event.workflow_run.head_branch == 'main' && 'production' || 'development' }}
 
+      # Web app policy gate (opt-in; trust model in docs/webapp-policy.md).
+      # The head branch can edit its own copy of the check script, so run the
+      # default branch's copy against the built manifest.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .policy-gate
+          sparse-checkout: scripts/check-webapp-policy.sh
+          sparse-checkout-cone-mode: false
+
+      # Resolution stays in-step (shell variables, not GITHUB_ENV) so earlier
+      # head-branch steps cannot override the values. Custom properties win
+      # over vars — repo-level vars can shadow org vars.
+      - name: Enforce web app access policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBAPP_ACCESS_POLICY_VAR: ${{ vars.WEBAPP_ACCESS_POLICY }}
+          WEBAPP_EXECUTE_AS_POLICY_VAR: ${{ vars.WEBAPP_EXECUTE_AS_POLICY }}
+          WEBAPP_POLICY_HELP_URL: ${{ vars.WEBAPP_POLICY_HELP_URL }}
+        run: |
+          props=$(gh api "repos/${GITHUB_REPOSITORY}/properties/values" 2>/dev/null || echo "[]")
+          pick() {
+            printf '%s' "$props" | node -e "
+              const chunks=[]; process.stdin.on('data',c=>chunks.push(c)).on('end',()=>{
+                let v=''; try {
+                  const p=JSON.parse(Buffer.concat(chunks).toString()).find(p=>p.property_name===process.argv[1]);
+                  if (p && p.value != null) v=String(p.value);
+                } catch {}
+                process.stdout.write(v);
+              });
+            " "$1"
+          }
+          policy_prop=$(pick webapp-access-policy)
+          exec_prop=$(pick webapp-execute-as-policy)
+          export WEBAPP_ACCESS_POLICY="${policy_prop:-$WEBAPP_ACCESS_POLICY_VAR}"
+          export WEBAPP_EXECUTE_AS_POLICY="${exec_prop:-$WEBAPP_EXECUTE_AS_POLICY_VAR}"
+          WEBAPP_ACCESS_ALLOW_RESOLVED=$(pick webapp-access-allow)
+          export WEBAPP_ACCESS_ALLOW_RESOLVED
+          ./.policy-gate/scripts/check-webapp-policy.sh --manifest dist/appsscript.json
+
       # Secret Manager mode: direct WIF (no service-account impersonation).
       # Requires org variables GCP_WIF_PROVIDER + CLASPRC_SECRET (docs/secret-manager.md).
       - name: Authenticate to Google Cloud (WIF)

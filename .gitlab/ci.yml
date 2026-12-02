@@ -18,6 +18,22 @@ check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS == null
 
+# Advisory check: an MR can edit this CI definition, so the authoritative gate
+# is the same check in .gitlab/cd.yml (runs on protected branches).
+webapp_policy:
+  stage: check
+  image: node:26@sha256:e18c3ccdf7d71619990b0e85639f506e2028a95410999cab24cc373cbd10e0ac
+  script:
+    - |
+      if [[ -n "${WEBAPP_ACCESS_ALLOWLIST:-}" ]]; then
+        WEBAPP_ACCESS_ALLOW_RESOLVED=$(node -e 'const m=JSON.parse(process.argv[1]);const v=m[process.argv[2]];process.stdout.write(v===undefined?"":String(v))' "$WEBAPP_ACCESS_ALLOWLIST" "$CI_PROJECT_PATH")
+        export WEBAPP_ACCESS_ALLOW_RESOLVED
+      fi
+      ./scripts/check-webapp-policy.sh
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $WEBAPP_ACCESS_POLICY
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS == null && $WEBAPP_ACCESS_POLICY
+
 templatesyncignore_check:
   stage: check
   image: alpine/git@sha256:29cff25811f790b9f72fc266bf8009a5a911714c0e03c31c47339c50909d9aef
