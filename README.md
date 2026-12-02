@@ -191,6 +191,8 @@ The sandbox runs with your personal permissions — it does not reproduce the de
 
 Both GitHub Actions and GitLab CI configurations are included. The same pipeline runs on whichever platform you push to — no additional setup needed beyond CI/CD variables.
 
+Organizations can optionally enable the [Web App access policy gate](docs/webapp-policy.md) (`WEBAPP_ACCESS_POLICY`), which blocks deployments that widen `webapp.access` beyond the allowed maximum.
+
 ### GitHub Actions
 
 ```
