@@ -191,6 +191,8 @@ sandbox は個人の権限で実行されます。デプロイ ID との権限�
 
 GitHub Actions と GitLab CI の両方の設定が含まれています。push 先のプラットフォームで同じパイプラインが動きます。CI/CD 変数の設定以外の追加セットアップは不要です。
 
+組織単位で [Web App 公開範囲ポリシーゲート](docs/webapp-policy.ja.md)（`WEBAPP_ACCESS_POLICY`）を有効化すると、許可範囲を超えて `webapp.access` を広げるデプロイをブロックできます。
+
 ### GitHub Actions
 
 ```

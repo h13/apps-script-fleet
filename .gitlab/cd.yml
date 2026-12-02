@@ -13,6 +13,15 @@
     - pnpm install --frozen-lockfile
   script:
     - pnpm run build
+    # Web app policy gate (opt-in; trust model in docs/webapp-policy.md): checks
+    # the built manifest. Project vars can override group vars, so on GitLab
+    # this is defense in depth, not enforcement.
+    - |
+      if [[ -n "${WEBAPP_ACCESS_ALLOWLIST:-}" ]]; then
+        WEBAPP_ACCESS_ALLOW_RESOLVED=$(node -e 'const m=JSON.parse(process.argv[1]);const v=m[process.argv[2]];process.stdout.write(v===undefined?"":String(v))' "$WEBAPP_ACCESS_ALLOWLIST" "$CI_PROJECT_PATH")
+        export WEBAPP_ACCESS_ALLOW_RESOLVED
+      fi
+      ./scripts/check-webapp-policy.sh --manifest dist/appsscript.json
     # Dual-mode credentials: GCP_WIF_PROVIDER set → Secret Manager (no silent
     # fallback); unset → legacy CLASPRC_JSON; neither → explicit error.
     # See docs/secret-manager.md.

@@ -22,6 +22,90 @@ jobs:
       - name: Build
         run: pnpm run build
 
+  # Advisory check: a PR can edit this workflow, so the authoritative gate is
+  # the same check in cd.yml (reviewed definition on the default branch).
+  webapp_policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Custom properties win over vars — repo-level vars can shadow org vars.
+      - name: Check web app access policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBAPP_ACCESS_POLICY_VAR: ${{ vars.WEBAPP_ACCESS_POLICY }}
+          WEBAPP_EXECUTE_AS_POLICY_VAR: ${{ vars.WEBAPP_EXECUTE_AS_POLICY }}
+          WEBAPP_POLICY_HELP_URL: ${{ vars.WEBAPP_POLICY_HELP_URL }}
+        run: |
+          props=$(gh api "repos/${GITHUB_REPOSITORY}/properties/values" 2>/dev/null || echo "[]")
+          pick() {
+            printf '%s' "$props" | node -e "
+              const chunks=[]; process.stdin.on('data',c=>chunks.push(c)).on('end',()=>{
+                let v=''; try {
+                  const p=JSON.parse(Buffer.concat(chunks).toString()).find(p=>p.property_name===process.argv[1]);
+                  if (p && p.value != null) v=String(p.value);
+                } catch {}
+                process.stdout.write(v);
+              });
+            " "$1"
+          }
+          policy_prop=$(pick webapp-access-policy)
+          exec_prop=$(pick webapp-execute-as-policy)
+          export WEBAPP_ACCESS_POLICY="${policy_prop:-$WEBAPP_ACCESS_POLICY_VAR}"
+          export WEBAPP_EXECUTE_AS_POLICY="${exec_prop:-$WEBAPP_EXECUTE_AS_POLICY_VAR}"
+          WEBAPP_ACCESS_ALLOW_RESOLVED=$(pick webapp-access-allow)
+          export WEBAPP_ACCESS_ALLOW_RESOLVED
+          ./scripts/check-webapp-policy.sh
+
+  webapp_policy_selftest:
+    if: github.event.repository.is_template == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Self-test check-webapp-policy.sh against fixtures
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/webapp-policy-fixtures"
+          mkdir -p "$t"
+          echo '{"timeZone":"Asia/Tokyo"}' > "$t/no-webapp.json"
+          echo '{"webapp":{"access":"ANYONE","executeAs":"USER_ACCESSING"}}' > "$t/anyone.json"
+          echo '{"webapp":{"access":"DOMAIN","executeAs":"USER_ACCESSING"}}' > "$t/domain.json"
+          echo '{"webapp":{"access":"ANYONE_ANONYMOUS","executeAs":"USER_ACCESSING"}}' > "$t/anon.json"
+          echo '{"webapp":{"access":"ANYONE"}}' > "$t/anyone-deploying.json"
+          echo '{"webapp":{"access":"EVERYONE"}}' > "$t/invalid.json"
+          echo '{"webapp":{}}' > "$t/empty-webapp.json"
+
+          FAILURES=0
+          run() {
+            local expect="$1"; shift
+            local desc="$1"; shift
+            local actual=0
+            "$@" >/dev/null 2>&1 || actual=1
+            if [ "$actual" = "$expect" ]; then
+              echo "PASS: $desc"
+            else
+              echo "FAIL: $desc (expected exit $expect, got $actual)"
+              FAILURES=$((FAILURES + 1))
+            fi
+          }
+
+          run 0 "policy unset -> skip"                 env -u WEBAPP_ACCESS_POLICY ./scripts/check-webapp-policy.sh --manifest "$t/anyone.json"
+          run 0 "no webapp section -> pass"            env WEBAPP_ACCESS_POLICY=DOMAIN ./scripts/check-webapp-policy.sh --manifest "$t/no-webapp.json"
+          run 1 "DOMAIN policy, ANYONE access -> fail" env WEBAPP_ACCESS_POLICY=DOMAIN ./scripts/check-webapp-policy.sh --manifest "$t/anyone.json"
+          run 0 "DOMAIN policy, DOMAIN access -> pass" env WEBAPP_ACCESS_POLICY=DOMAIN ./scripts/check-webapp-policy.sh --manifest "$t/domain.json"
+          run 0 "allow ANYONE overrides policy"        env WEBAPP_ACCESS_POLICY=DOMAIN WEBAPP_ACCESS_ALLOW_RESOLVED=ANYONE ./scripts/check-webapp-policy.sh --manifest "$t/anyone.json"
+          run 1 "allow ANYONE caps ANONYMOUS -> fail"  env WEBAPP_ACCESS_POLICY=DOMAIN WEBAPP_ACCESS_ALLOW_RESOLVED=ANYONE ./scripts/check-webapp-policy.sh --manifest "$t/anon.json"
+          run 0 "USER_DEPLOYING wide access -> warn"   env WEBAPP_ACCESS_POLICY=DOMAIN WEBAPP_ACCESS_ALLOW_RESOLVED=ANYONE ./scripts/check-webapp-policy.sh --manifest "$t/anyone-deploying.json"
+          run 1 "executeAs policy fail -> fail"        env WEBAPP_ACCESS_POLICY=DOMAIN WEBAPP_ACCESS_ALLOW_RESOLVED=ANYONE WEBAPP_EXECUTE_AS_POLICY=fail ./scripts/check-webapp-policy.sh --manifest "$t/anyone-deploying.json"
+          run 1 "invalid access value -> fail"         env WEBAPP_ACCESS_POLICY=ANYONE_ANONYMOUS ./scripts/check-webapp-policy.sh --manifest "$t/invalid.json"
+          run 1 "invalid allow value -> fail"          env WEBAPP_ACCESS_POLICY=DOMAIN WEBAPP_ACCESS_ALLOW_RESOLVED=BOGUS ./scripts/check-webapp-policy.sh --manifest "$t/domain.json"
+          run 1 "invalid policy value -> fail"         env WEBAPP_ACCESS_POLICY=BOGUS ./scripts/check-webapp-policy.sh --manifest "$t/domain.json"
+          run 0 "empty webapp defaults MYSELF -> pass" env WEBAPP_ACCESS_POLICY=MYSELF ./scripts/check-webapp-policy.sh --manifest "$t/empty-webapp.json"
+          run 1 "manifest missing -> fail"             env WEBAPP_ACCESS_POLICY=DOMAIN ./scripts/check-webapp-policy.sh --manifest "$t/nope.json"
+
+          [ "$FAILURES" -eq 0 ] || { echo "::error::${FAILURES} self-test case(s) failed"; exit 1; }
+
   templatesyncignore_check:
     if: github.event.repository.is_template == true
     runs-on: ubuntu-latest
