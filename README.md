@@ -167,6 +167,26 @@ pnpm run check    # lint + typecheck + test
 
 For clasp authentication and deploying to dev, see the setup guides above.
 
+#### Personal Sandbox (CI-only mode)
+
+In organizations where the shared deploy identity is restricted to CI/CD ("CI-only mode"), developers iterate locally against a **personal sandbox** — an Apps Script project under their own Google account:
+
+```bash
+pnpm exec clasp login              # authenticate with YOUR account
+./scripts/init-sandbox.sh          # create the sandbox project (.clasp-sandbox.json, gitignored)
+pnpm run sandbox                   # check + build + push to YOUR sandbox
+```
+
+`clasp` subcommands work against the sandbox via `-P`:
+
+```bash
+pnpm exec clasp -P .clasp-sandbox.json open-script
+pnpm exec clasp -P .clasp-sandbox.json run <fn>
+pnpm exec clasp -P .clasp-sandbox.json logs
+```
+
+The sandbox runs with your personal permissions — it does not reproduce the deploy identity's access, so final verification still happens in the dev environment (merge to `dev`). Optionally set `FLEET_DEPLOY_ACCOUNT=<shared-account email>` so sandbox commands refuse to run while clasp is authenticated as the shared deploy account.
+
 ## CI/CD Pipeline
 
 Both GitHub Actions and GitLab CI configurations are included. The same pipeline runs on whichever platform you push to — no additional setup needed beyond CI/CD variables.
