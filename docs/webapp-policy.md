@@ -75,7 +75,13 @@ CI definitions, so the script stays platform-neutral and template-synced.
   definition of the protected branch.
 - **The CD check inspects `dist/appsscript.json`** — the manifest clasp
   actually pushes — and runs *after* the build and the pre-deploy hook, so a
-  later step cannot rewrite the manifest behind the gate.
+  later step cannot rewrite the manifest behind the gate. With `--normalize`
+  (CD default) the gate rewrites the manifest as the exact object it parsed,
+  so duplicate JSON keys cannot show the gate one value and the Apps Script
+  API another.
+- **Resolution fails closed.** A custom-property API error (other than 404 =
+  properties unavailable) or an invalid payload fails the deploy instead of
+  silently falling back.
 - **`ci.yml` PR check — advisory only.** It gives early feedback, but a PR can
   modify its own CI definition, so it does not count as a control.
 - **Residual risk (GitHub)**: build scripts and hooks from the deployed branch

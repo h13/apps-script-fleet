@@ -21,7 +21,7 @@
         WEBAPP_ACCESS_ALLOW_RESOLVED=$(node -e 'const m=JSON.parse(process.argv[1]);const v=m[process.argv[2]];process.stdout.write(v===undefined?"":String(v))' "$WEBAPP_ACCESS_ALLOWLIST" "$CI_PROJECT_PATH")
         export WEBAPP_ACCESS_ALLOW_RESOLVED
       fi
-      ./scripts/check-webapp-policy.sh --manifest dist/appsscript.json
+      ./scripts/check-webapp-policy.sh --manifest dist/appsscript.json --normalize
     # Dual-mode credentials: GCP_WIF_PROVIDER set → Secret Manager (no silent
     # fallback); unset → legacy CLASPRC_JSON; neither → explicit error.
     # See docs/secret-manager.md.

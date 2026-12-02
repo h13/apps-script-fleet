@@ -37,7 +37,20 @@ jobs:
           WEBAPP_EXECUTE_AS_POLICY_VAR: ${{ vars.WEBAPP_EXECUTE_AS_POLICY }}
           WEBAPP_POLICY_HELP_URL: ${{ vars.WEBAPP_POLICY_HELP_URL }}
         run: |
-          props=$(gh api "repos/${GITHUB_REPOSITORY}/properties/values" 2>/dev/null || echo "[]")
+          # Fail closed on resolution errors. HTTP 404 = custom properties
+          # unavailable (user-owned repo) → fall back to vars.
+          err=$(mktemp)
+          if ! props=$(gh api "repos/${GITHUB_REPOSITORY}/properties/values" 2>"$err"); then
+            if grep -q "HTTP 404" "$err"; then
+              props="[]"
+            else
+              echo "::error::custom property resolution failed:"
+              cat "$err"
+              exit 1
+            fi
+          fi
+          printf '%s' "$props" | node -e "JSON.parse(require('fs').readFileSync(0,'utf8'))" \
+            || { echo "::error::custom property payload is not valid JSON"; exit 1; }
           pick() {
             printf '%s' "$props" | node -e "
               const chunks=[]; process.stdin.on('data',c=>chunks.push(c)).on('end',()=>{

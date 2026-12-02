@@ -72,7 +72,13 @@ repo 変数は**自己申告**です。リポの admin が自分のリポに `AN
   パイプライン定義で動く。
 - **CD のチェックは `dist/appsscript.json`** — clasp が実際に push する
   manifest — を、build と pre-deploy hook の**後**に検査する。後続ステップが
-  ゲートの背後で manifest を書き換えることはできない。
+  ゲートの背後で manifest を書き換えることはできない。`--normalize`(CD の
+  デフォルト)ではゲートがパースしたオブジェクトそのもので manifest を書き
+  戻すため、JSON の重複キーでゲートと Apps Script API に別の値を見せる
+  ことはできない。
+- **解決は fail-closed。** custom property API のエラー(404 = property 機能
+  なし、を除く)や不正なペイロードは、静かなフォールバックではなくデプロイ
+  失敗になる。
 - **`ci.yml` の PR チェック — 補助のみ。** 早期フィードバック用。PR は自分の
   CI 定義を書き換えられるため、統制としては数えない。
 - **残存リスク（GitHub）**: デプロイ対象ブランチの build スクリプトと hook は

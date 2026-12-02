@@ -12,7 +12,11 @@ set -euo pipefail
 # edit its own CI definition.
 #
 # Usage:
-#   ./scripts/check-webapp-policy.sh [--manifest appsscript.json]
+#   ./scripts/check-webapp-policy.sh [--manifest appsscript.json] [--normalize]
+#
+# --normalize (CD use): on pass, rewrite the manifest as the exact JSON object
+# this check parsed, so the uploader cannot see different values via duplicate
+# keys (parser differential between JSON.parse and the Apps Script API).
 #
 # Environment:
 #   WEBAPP_ACCESS_POLICY
@@ -31,12 +35,17 @@ set -euo pipefail
 #     Optional URL shown on violation (who to ask for an exception).
 
 MANIFEST="appsscript.json"
+NORMALIZE=0
 
 while [[ $# -gt 0 ]]; do
   case $1 in
     --manifest)
       MANIFEST="$2"
       shift 2
+      ;;
+    --normalize)
+      NORMALIZE=1
+      shift
       ;;
     *)
       echo "Unknown option: $1" >&2
@@ -74,6 +83,16 @@ fi
 command -v node >/dev/null 2>&1 || die "node is required but not installed."
 [[ -f "$MANIFEST" ]] || die "manifest '${MANIFEST}' not found."
 
+normalize_manifest() {
+  [[ "$NORMALIZE" -eq 1 ]] || return 0
+  node -e "
+    const fs = require('fs');
+    const m = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+    fs.writeFileSync(process.argv[1], JSON.stringify(m, null, 2) + '\n');
+  " "$MANIFEST" || die "failed to normalize ${MANIFEST}."
+  echo "webapp-policy: normalized ${MANIFEST} to the parsed object."
+}
+
 webapp_field() {
   node -e "
     const m = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
@@ -84,6 +103,7 @@ webapp_field() {
 
 ACCESS=$(webapp_field access) || die "failed to parse ${MANIFEST}."
 if [[ "$ACCESS" == "__NO_WEBAPP__" ]]; then
+  normalize_manifest
   echo "webapp-policy: no webapp section in ${MANIFEST} — nothing to check."
   exit 0
 fi
@@ -117,4 +137,5 @@ if [[ "$EXECUTE_AS" == "USER_DEPLOYING" && "$(rank "$ACCESS")" -gt "$(rank DOMAI
   echo "webapp-policy: WARNING: ${MSG}" >&2
 fi
 
+normalize_manifest
 echo "webapp-policy: OK."
