@@ -37,6 +37,7 @@
 :!scripts/init-sandbox.sh
 :!scripts/sandbox-push.sh
 :!scripts/check-webapp-policy.sh
+:!scripts/configure-environments.sh
 :!scripts/set-properties.sh
 :!scripts/gcp-get-secret.sh
 :!scripts/fetch-clasp-credentials.sh
