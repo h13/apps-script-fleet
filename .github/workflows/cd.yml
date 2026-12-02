@@ -139,6 +139,13 @@ jobs:
         if: vars.GCP_PROJECT_NUMBER != '' && env.SCRIPT_PROPERTIES != ''
         run: ./scripts/set-properties.sh --env SCRIPT_PROPERTIES
 
+      # Hygiene, not isolation: keeps the token file away from the post-deploy
+      # hook, but the job can still mint OIDC tokens (id-token: write), so
+      # hooks remain trusted, reviewed code like the rest of head_branch.
+      - name: Remove clasp credentials
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json
+
       - name: Post-deploy hook
         if: always() && hashFiles('.github/hooks/post-deploy.sh') != ''
         run: bash .github/hooks/post-deploy.sh
