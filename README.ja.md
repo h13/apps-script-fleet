@@ -167,6 +167,26 @@ pnpm run check    # lint + 型チェック + テスト
 
 clasp の認証と dev へのデプロイは上記セットアップガイドを参照してください。
 
+#### 個人 sandbox（CI-only モード）
+
+共有デプロイ ID を CI/CD 専用に制限する組織（「CI-only モード」）では、開発者は自分の Google アカウント配下の **個人 sandbox** プロジェクトで手元開発を行います:
+
+```bash
+pnpm exec clasp login              # 自分のアカウントで認証
+./scripts/init-sandbox.sh          # sandbox プロジェクトを作成（.clasp-sandbox.json、gitignore 済み）
+pnpm run sandbox                   # check + build + 自分の sandbox に push
+```
+
+`clasp` のサブコマンドは `-P` で sandbox に対して実行できます:
+
+```bash
+pnpm exec clasp -P .clasp-sandbox.json open-script
+pnpm exec clasp -P .clasp-sandbox.json run <fn>
+pnpm exec clasp -P .clasp-sandbox.json logs
+```
+
+sandbox は個人の権限で実行されます。デプロイ ID との権限差は再現しないため、最終確認は dev 環境（`dev` への merge）で行ってください。環境変数 `FLEET_DEPLOY_ACCOUNT=<共有アカウントの email>` を設定すると、clasp が共有デプロイアカウントで認証されている間は sandbox コマンドが停止します。
+
 ## CI/CD パイプライン
 
 GitHub Actions と GitLab CI の両方の設定が含まれています。push 先のプラットフォームで同じパイプラインが動きます。CI/CD 変数の設定以外の追加セットアップは不要です。

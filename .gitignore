@@ -5,6 +5,7 @@ build/
 .clasp.json
 .clasp-dev.json
 .clasp-prod.json
+.clasp-sandbox.json
 *.tgz
 .vscode/
 coverage/
