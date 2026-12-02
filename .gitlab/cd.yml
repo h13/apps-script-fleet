@@ -43,6 +43,9 @@
       if [[ -n "${GCP_PROJECT_NUMBER:-}" && -n "${SCRIPT_PROPERTIES:-}" ]]; then
         ./scripts/set-properties.sh --env SCRIPT_PROPERTIES
       fi
+  # The shared deploy token must not outlive the deploy steps.
+  after_script:
+    - rm -f ~/.clasprc.json .clasp.json
   cache:
     key: pnpm-$CI_COMMIT_REF_SLUG
     paths:

@@ -78,15 +78,15 @@ The result — your day looks like this:
 
 ## Organization Setup (One-Time)
 
-Before your team can use Apps Script Fleet, an org admin stores the shared clasp credentials in **Google Cloud Secret Manager**. CI fetches them keylessly via **Workload Identity Federation (OIDC)**; developers fetch them with their personal `gcloud` login. One secret + one WIF pool + org/group-wide IAM = **zero per-repo auth setup**, with rotation, revocation, and audit logs the legacy model never had.
+Before your team can use Apps Script Fleet, an org admin stores the shared clasp credentials in **Google Cloud Secret Manager**. CI fetches them keylessly via **Workload Identity Federation (OIDC)**; in Permissive mode developers can also fetch them with their personal `gcloud` login. One secret + one WIF pool + org/group-wide IAM = **zero per-repo auth setup**, with rotation, revocation, and audit logs the legacy model never had.
 
-Full step-by-step guide: **[docs/secret-manager.md](docs/secret-manager.md)**. In outline:
+Full step-by-step guide, including the **CI-only vs Permissive** deploy identity modes: **[docs/secret-manager.md](docs/secret-manager.md)**. In outline:
 
 1. **Store credentials**: enable the [Apps Script API](https://script.google.com/home/usersettings) for the deploy account, `clasp login` with it → `gcloud secrets versions add clasp-credentials --data-file="$HOME/.clasprc.json"`
 2. **Create WIF pool `apps-script-fleet`** with `github` / `gitlab` providers, attribute-restricted to your org/group
-3. **Grant `roles/secretmanager.secretAccessor`** to the CI `principalSet://` and to the developer Google group
+3. **Grant `roles/secretmanager.secretAccessor`** — **CI-only mode (recommended)**: to the CD deploy-environment principals only, plus the few admins who run `init.sh`; **Permissive mode**: to the org/group-wide CI `principalSet://` and the developer Google group
 4. **Set org/group CI variables** `GCP_WIF_PROVIDER` + `CLASPRC_SECRET` (same names on both platforms)
-5. **Each developer** runs `./scripts/fetch-clasp-credentials.sh` once per machine — `~/.clasprc.json` is shared by every repo
+5. **Developers** — **CI-only mode**: never fetch the shared token; develop against a personal sandbox (`./scripts/init-sandbox.sh`); **Permissive mode**: each developer runs `./scripts/fetch-clasp-credentials.sh` once per machine — `~/.clasprc.json` is shared by every repo
 
 > **clasp auth itself is unchanged.** clasp still uses the `~/.clasprc.json` OAuth token (the Apps Script API does not support service accounts for push/deploy). Only the storage and delivery of that token change.
 

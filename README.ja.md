@@ -78,15 +78,15 @@ Apps Script Fleet は各 Apps Script 機能を独立したリポジトリとし�
 
 ## 組織セットアップ（初回のみ）
 
-チームが Apps Script Fleet を使い始める前に、組織の管理者が clasp の共有認証情報を **Google Cloud Secret Manager** に格納します。CI は **Workload Identity Federation (OIDC)** でキーレス取得、開発者は個人の `gcloud` ログインで取得します。secret 1つ + WIF プール1つ + org/group 単位 IAM = **リポごとの認証設定ゼロ**。旧方式には無かったローテーション・失効・監査ログが手に入ります。
+チームが Apps Script Fleet を使い始める前に、組織の管理者が clasp の共有認証情報を **Google Cloud Secret Manager** に格納します。CI は **Workload Identity Federation (OIDC)** でキーレス取得します（Permissive モードでは開発者も個人の `gcloud` ログインで取得できます）。secret 1つ + WIF プール1つ + org/group 単位 IAM = **リポごとの認証設定ゼロ**。旧方式には無かったローテーション・失効・監査ログが手に入ります。
 
-詳細な手順: **[docs/secret-manager.ja.md](docs/secret-manager.ja.md)**。概要:
+詳細な手順（**CI-only / Permissive** のデプロイ ID 運用モード選択を含む）: **[docs/secret-manager.ja.md](docs/secret-manager.ja.md)**。概要:
 
 1. **認証情報の格納**: デプロイ用アカウントの [Apps Script API を有効化](https://script.google.com/home/usersettings)し、そのアカウントで `clasp login` → `gcloud secrets versions add clasp-credentials --data-file="$HOME/.clasprc.json"`
 2. **WIF プール `apps-script-fleet` を作成**し、`github` / `gitlab` プロバイダを org/group に attribute 制限
-3. **`roles/secretmanager.secretAccessor` を付与**: CI の `principalSet://` と開発者 Google グループへ
+3. **`roles/secretmanager.secretAccessor` を付与** — **CI-only モード（推奨）**: CD の deploy 環境プリンシパルと、`init.sh` を実行する少数の管理者のみへ。**Permissive モード**: org/group 全体の CI `principalSet://` と開発者 Google グループへ
 4. **org/group の CI 変数** `GCP_WIF_PROVIDER` + `CLASPRC_SECRET` を設定（両プラットフォーム同名）
-5. **各開発者**はマシンごとに1回 `./scripts/fetch-clasp-credentials.sh` を実行 — `~/.clasprc.json` は全リポで共有されます
+5. **開発者** — **CI-only モード**: 共有トークンは取得せず、個人 sandbox（`./scripts/init-sandbox.sh`）で開発。**Permissive モード**: 各開発者がマシンごとに1回 `./scripts/fetch-clasp-credentials.sh` を実行 — `~/.clasprc.json` は全リポで共有されます
 
 > **clasp の認証そのものは変わりません。** clasp は今後も `~/.clasprc.json` の OAuth トークンを使います（Apps Script API は push/deploy にサービスアカウント非対応）。変わるのはトークンの保管場所と配送経路だけです。
 

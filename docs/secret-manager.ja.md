@@ -44,6 +44,149 @@ GCP ネイティブ認証への置き換えは不可能です。変わるのは�
   存続)。
 - どちらも無し → 明示エラー。
 
+## デプロイ ID の運用モード: CI-only / Permissive
+
+このフリートのセキュリティ境界はただ1箇所 — **誰が共有トークンを読めるか**
+(`roles/secretmanager.secretAccessor` の IAM)です。次の2モードから明示的に
+選択してください。どちらも一級のサポート対象構成です:
+
+| | **CI-only(推奨)** | **Permissive** |
+| --- | --- | --- |
+| secret を読める主体 | **GitHub**: `main` 上の `cd.yml`(`workflow_run` 起動)から実行された deploy 環境ジョブのみ。**GitLab**: 保護 ref 上の deploy 環境ジョブのみ。 | org/group 内の全ワークフロー + 開発者 Google グループ。 |
+| 共有 ID での手元デプロイ | 不可。開発は個人 sandbox で: `./scripts/init-sandbox.sh`(README 参照)。 | `./scripts/fetch-clasp-credentials.sh` 後、従来どおり clasp。 |
+| レビューのバイパス | デプロイはブランチ保護されたマージを経た、レビュー済み `cd.yml` 経由のみ。 | 開発者は CI もレビューも経ずに手元から何でもデプロイできる。 |
+| 監査粒度 | 「誰が何をデプロイしたか」= PR / パイプライン履歴。secret アクセスログには CI プリンシパルのみ(リポ・環境単位)。 | Secret Manager は取得までは記録するが、その後トークンが手元で何をしたかは見えない。 |
+| 緊急デプロイ | CI 経由(revert / roll-forward のマージ)。 | 手元から可能。 |
+| セットアップ | 基本セットアップ(§1〜7)**+ 下記の必須要件4つ**。WIF 必須。 | 基本セットアップ(§1〜7)そのまま。 |
+
+Permissive はこのテンプレの歴史的デフォルトで、今後もサポートされます —
+開発者全員が実質管理者の小規模チームなら合理的な選択です。「本番デプロイは
+必ずレビューを通る」を慣習ではなく**保証**にしたいなら CI-only を選んで
+ください。
+
+### CI-only モード: 必須要件
+
+4つすべてが必須です — それぞれが実在するバイパス経路を塞ぎます。(1) は
+§3a/§3b のプロバイダ条件と §4 の付与を置き換え、(3)(4) は gcloud コマンド
+ではなく組織側の前提条件です。
+
+#### 1. WIF プロバイダをレビュー済み CD ワークフローに限定
+
+GitHub。`workflow_run` 起動のジョブは常にデフォルトブランチの `cd.yml` 定義を
+実行するため、`workflow_ref` を `main` に固定すれば「レビュー済みの定義」を
+意味します。さらに `environment` クレームで deploy ジョブに絞ります:
+
+```bash
+gcloud iam workload-identity-pools providers update-oidc github \
+  --location=global --workload-identity-pool=apps-script-fleet \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner,attribute.environment=assertion.environment" \
+  --attribute-condition="assertion.repository_owner == '${ORG}' && assertion.event_name == 'workflow_run' && assertion.workflow_ref.endsWith('/.github/workflows/cd.yml@refs/heads/main') && assertion.environment in ['development', 'production']"
+```
+
+GitLab。`workflow_run` に相当する仕組みは無いため、「レビュー済み定義」の
+保証は `ref_protected`(要件 3 と組み合わせることで保護 ref = レビュー済み
+マージのみ)+ `environment` クレームで構成します:
+
+```bash
+gcloud iam workload-identity-pools providers update-oidc gitlab \
+  --location=global --workload-identity-pool=apps-script-fleet \
+  --attribute-mapping="google.subject=assertion.sub,attribute.project_path=assertion.project_path,attribute.namespace_path=assertion.namespace_path,attribute.environment=assertion.environment" \
+  --attribute-condition="(assertion.namespace_path == '${GROUP}' || assertion.namespace_path.startsWith('${GROUP}/')) && assertion.ref_protected == 'true' && assertion.environment in ['development', 'production']"
+```
+
+`secretAccessor` は org/group 属性ではなく `environment` 属性に付与します
+(§4 のバインディングを置き換えます — 既存のものがあれば削除):
+
+```bash
+POOL="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/apps-script-fleet"
+for e in development production; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+    --role=roles/secretmanager.secretAccessor --condition=None \
+    --member="principalSet://iam.googleapis.com/${POOL}/attribute.environment/${e}"
+done
+```
+
+attribute condition がプールの発行する全トークンを既にフィルタしているため、
+environment 単位の付与は多層防御です: 将来プロバイダ設定を誤っても、それ
+単独で org 全体へのアクセスが静かに復活することはありません。
+
+#### 2. 両 environment の deployment branch policy
+
+branch policy が無いと、**任意の**ブランチ上のワークフローが
+`environment: production` を宣言して、そのクレーム入り OIDC トークンを
+入手できてしまいます。
+
+- **GitHub**: `workflow_run` 起動のジョブはデフォルトブランチを基準に評価
+  されるため、`development` / `production` **両方とも許可ブランチを `main`
+  のみ**にします(dev / prod の区別は `cd.yml` 内の `head_branch` 判定と
+  environment 名で行う — 現行どおり・変更なし)。
+- **GitLab**: 従来どおり protected environments。
+
+GitHub では `./scripts/configure-environments.sh --branch-policy` が両
+environment のデプロイブランチを `main` のみに制限します。GitLab ではこの
+フラグは何も設定しないため、protected branches(`dev`/`main`)と protected
+environments で制限してください — 後者は `--development-reviewers` /
+`--production-reviewers` を渡すとスクリプトが作成します(GitLab Premium)。
+
+#### 3. `dev` / `main` のブランチ保護を org 全体で強制
+
+WIF プロバイダは org/group 全体を信頼します。org 全体の保護が無いと、フリート
+内外を問わず org 内のどのリポでも、自分の `main` に `cd.yml` を直 push して
+要件 1 を満たせてしまいます。`dev` / `main` の PR 必須保護を **org 全体の
+ルールセット**(GitHub)/ group レベルの保護ブランチ(GitLab)で強制して
+ください。org ルールセットが難しい場合は、代わりにプロバイダの信頼範囲を
+fleet 専用 org/group に限定します
+(`assertion.repository_owner == '<fleet専用org>'`)。
+
+なお `cd.yml` は `head_branch` のコードを checkout するため、dev で**デプロイ
+されるコード**を守るのは `dev` 自身のブランチ保護です。
+
+#### 4. WIF 必須
+
+legacy の `CLASPRC_JSON` org secret は org 内の任意リポの任意ワークフローから
+読め、上記の条件を一切表現できません。したがって CI-only モードは Secret
+Manager + WIF 経路が必須です。legacy 経路はエアギャップ環境の Permissive
+構成にのみ残してください。
+
+> **実機検証が未了**(テンプレリポの issue #193 で追跡):`workflow_run`
+> 起動ジョブの `workflow_ref` / `event_name` / `environment` クレームと、
+> deployment branch policy の評価 ref が `main` になる挙動は GitHub の
+> ドキュメントどおりですが、実トークンでの確認はまだです。境界に依存する
+> 前に下記の検証を実施してください。
+
+### CI-only 境界の検証
+
+**成功すべきもの** — 既存の `cd.yml`(`workflow_run` 起動):
+
+1. `dev` への任意の変更のマージ → CI → CD の `development` ジョブが secret を
+   取得してデプロイできる。
+2. `dev` を `main` にマージ → CD の `production` ジョブが secret を取得して
+   デプロイできる。
+
+**失敗すべきもの** — 以下はすべて拒否されること(STS 403 "rejected by the
+attribute condition"、またはトークン発行前にブロック):
+
+1. フリートリポの**フィーチャーブランチ**上のワークフローが、フリートの
+   プロバイダで `google-github-actions/auth` を呼ぶ(`environment` 無し)。
+2. 同じワークフローがフィーチャーブランチで `environment: development` /
+   `production` を宣言 — deployment branch policy(要件 2)により、トークン
+   発行前にブロックされる。
+3. フィーチャーブランチ上の `on: push` + `environment: production` の
+   ワークフロー — 要件 2 でブロック。policy が無くても
+   `event_name == 'workflow_run'` で拒否される。
+4. **フィーチャーブランチで改変した `cd.yml`** — `workflow_run` は常に
+   `main` の定義を実行するため、改変は特権コンテキストでは動かない。改変版を
+   直接トリガーしても `event_name` / `workflow_ref` で拒否される。
+5. 同じ org の**フリート外リポ**のワークフローが、未作成の `production`
+   environment を宣言する(environment は初回使用時に自動作成される)。
+   これこそ要件 3 が塞ぐバイパス: org 全体の PR 必須ルールセットがあれば
+   レビュー無しで `main` に `cd.yml` を置けない。要件 3 が無いとこのケースは
+   **成功してしまう** — その場合は検証失敗として扱うこと。
+
+GitLab 版: 非保護 ref 上のジョブ(`environment` の有無を問わず)は
+`ref_protected` で失敗し、保護 ref 上でも `environment:` 無しのジョブは
+`environment` 条件で失敗すること。
+
 ## 一度きりの組織セットアップ
 
 コマンドはすべて中央 GCP プロジェクト(Cloud Logging / `clasp run` と同じもの)
@@ -114,6 +257,10 @@ gcloud iam workload-identity-pools providers create-oidc github \
   --attribute-condition="assertion.repository_owner == '${ORG}'"
 ```
 
+> この org 限定のみの条件は **Permissive モード**向けです。CI-only モードでは
+> [CI-only モード: 必須要件](#ci-only-モード-必須要件)の、より厳しい条件を
+> 使ってください。
+
 ### 3b. GitLab プロバイダ
 
 ```bash
@@ -128,7 +275,10 @@ gcloud iam workload-identity-pools providers create-oidc gitlab \
 `--allowed-audiences` は CI の JWT の `aud` と一致する必要があります。テンプレは
 `$CI_SERVER_URL`(スキーム込み・末尾スラッシュ無し)を設定します。
 
-### 4. CI へのアクセス付与(org/group 単位)
+### 4. CI へのアクセス付与(org/group 単位 — Permissive モード)
+
+CI-only モードでは代わりに `environment` 属性へ付与します —
+[CI-only モード: 必須要件](#ci-only-モード-必須要件)を参照。
 
 secret リソースではなく、**プロジェクトレベル**で付与します:
 
@@ -158,7 +308,20 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 > 直後の初回 CI 実行での `PERMISSION_DENIED` は「待ってリトライ」で解決する
 > ことが多いです。
 
-### 5. 開発者へのアクセス付与
+### 5. 人間へのアクセス付与
+
+**CI-only モード(推奨)**: 開発者グループには付与**しません**。`init.sh` と
+ローテーションを担う管理者のみに、個人単位か少人数の管理者グループで付与
+します:
+
+```bash
+gcloud secrets add-iam-policy-binding clasp-credentials \
+  --role=roles/secretmanager.secretAccessor \
+  --member="user:fleet-admin@yourcompany.com"   # または group:apps-script-admins@…
+```
+
+**Permissive モード**: 開発者グループに付与します — 全員が共有 ID で手元から
+デプロイできるようになります:
 
 ```bash
 gcloud secrets add-iam-policy-binding clasp-credentials \
@@ -222,6 +385,10 @@ Cloud Logging に記録されます — `attribute.repository`(GitHub)/
   気づかないうちに legacy モードに落ちます。
 
 ## 開発者のアクセス
+
+**Permissive モード**(と CI-only モードの管理者)向けです。CI-only モード
+では開発者は共有トークンを取得しません — 日常の開発は個人 sandbox で行います:
+`./scripts/init-sandbox.sh`(README 参照)。
 
 ```bash
 gcloud auth login          # 個人アカウント、マシンごとに1回
