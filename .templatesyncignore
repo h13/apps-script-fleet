@@ -29,11 +29,14 @@
 :!docs/setup-gitlab.ja.md
 :!docs/secret-manager.md
 :!docs/secret-manager.ja.md
+:!docs/webapp-policy.md
+:!docs/webapp-policy.ja.md
 
 # Scripts
 :!scripts/init.sh
 :!scripts/init-sandbox.sh
 :!scripts/sandbox-push.sh
+:!scripts/check-webapp-policy.sh
 :!scripts/set-properties.sh
 :!scripts/gcp-get-secret.sh
 :!scripts/fetch-clasp-credentials.sh
