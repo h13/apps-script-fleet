@@ -1,7 +1,9 @@
 name: CD
 
 on:
-  workflow_run:
+  # Deploy runs after CI on push to dev/main only; the branches filter keeps
+  # fork/PR heads out of this privileged context.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows: ['CI']
     types: [completed]
     branches: [dev, main]
@@ -87,7 +89,11 @@ jobs:
         run: pnpm exec clasp push -f
 
       - name: Deploy new version
-        run: pnpm exec clasp deploy -i "${{ vars.DEPLOYMENT_ID }}" --description "CD deploy from ${{ github.event.workflow_run.head_branch }}@${{ github.event.workflow_run.head_sha }}"
+        env:
+          DEPLOYMENT_ID: ${{ vars.DEPLOYMENT_ID }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: pnpm exec clasp deploy -i "$DEPLOYMENT_ID" --description "CD deploy from ${HEAD_BRANCH}@${HEAD_SHA}"
 
       - name: Set script properties
         if: vars.GCP_PROJECT_NUMBER != '' && env.SCRIPT_PROPERTIES != ''
