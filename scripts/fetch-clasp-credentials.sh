@@ -3,6 +3,10 @@ set -euo pipefail
 
 # Apps Script Fleet — fetch shared clasp credentials from Secret Manager.
 #
+# FOR FLEET ADMINS and Permissive-mode fleets. In CI-only mode (recommended —
+# see docs/secret-manager.md "Deploy Identity Modes") developers have no
+# access to this secret; use ./scripts/init-sandbox.sh for local development.
+#
 # Writes the fleet's shared ~/.clasprc.json (clasp OAuth token) from Google
 # Cloud Secret Manager using your personal gcloud credentials. Replaces the
 # legacy "copy from the org password manager" flow.
@@ -10,7 +14,7 @@ set -euo pipefail
 # ~/.clasprc.json lives in $HOME, so one fetch covers every repo on this
 # machine. Access is governed by IAM (roles/secretmanager.secretAccessor).
 #
-# Usage:
+# Usage (admin / Permissive mode):
 #   ./scripts/fetch-clasp-credentials.sh [--project <PROJECT_ID>] [--secret <NAME>] [--force]
 #
 # Project resolution order:
@@ -78,6 +82,8 @@ if [[ -z "$PROJECT" ]]; then
 fi
 [[ -n "$PROJECT" ]] || die "Cannot resolve the GCP project. Pass --project <PROJECT_ID>, set \$CLASP_SECRET_PROJECT, or run from a repo whose .clasp-dev.json has a projectId."
 
+echo "Note: this fetches the fleet's SHARED deploy identity token (admin / Permissive-mode use)." >&2
+echo "      For day-to-day development, prefer a personal sandbox: ./scripts/init-sandbox.sh" >&2
 echo "Fetching secret '${SECRET_NAME}' from project '${PROJECT}' as ${active_account}..."
 umask 077
 tmp=$(mktemp "${CLASPRC}.XXXXXX")
