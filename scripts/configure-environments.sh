@@ -8,9 +8,10 @@ set -euo pipefail
 # cannot apply it), so this script makes it repeatable: run it from init.sh
 # at project creation, or standalone on an existing repo.
 #
-# Idempotent: PUT replaces the environment's protection settings.
-# Without options it only ensures the two environments exist (current init.sh
-# behavior).
+# Idempotent, and safe on configured environments: PUT replaces the
+# environment's protection settings, so the script reads the current settings
+# first and carries everything not overridden by an option into the PUT body.
+# Without options it only ensures the two environments exist.
 #
 # Prerequisites:
 #   - GitHub: gh CLI authenticated with repo admin rights
@@ -130,24 +131,53 @@ gh_resolve_reviewer() {
   fi
 }
 
-# Build the PUT body for an environment from "Type:id,Type:id" + flags.
+# Read the environment's current settings; "{}" when it does not exist yet.
+gh_current_environment() {
+  local repo="$1" env="$2"
+  local err current
+  err=$(mktemp)
+  if current=$(gh api "repos/${repo}/environments/${env}" 2>"$err"); then
+    printf '%s' "$current"
+  elif grep -q "HTTP 404" "$err"; then
+    printf '{}'
+  else
+    die "could not read environment '${env}': $(cat "$err")"
+  fi
+}
+
+# Merge the requested changes into the current settings: PUT replaces every
+# field it does not receive, so unspecified fields must carry current values.
 gh_env_body() {
-  local reviewers="$1" prevent="$2" branch_policy="$3"
+  local current="$1" reviewers="$2" prevent="$3" branch_policy="$4"
   node -e "
-    const [reviewers, prevent, branchPolicy] = process.argv.slice(1);
+    const [current, reviewers, prevent, branchPolicy] = process.argv.slice(1);
+    const cur = JSON.parse(current);
     const body = {};
+    const rr = (cur.protection_rules || []).find((r) => r.type === 'required_reviewers');
+    if (rr) {
+      body.reviewers = (rr.reviewers || []).map((r) => ({ type: r.type, id: r.reviewer.id }));
+      if (rr.prevent_self_review) body.prevent_self_review = true;
+    }
+    const wt = (cur.protection_rules || []).find((r) => r.type === 'wait_timer');
+    if (wt && wt.wait_timer) body.wait_timer = wt.wait_timer;
+    if (cur.deployment_branch_policy) {
+      body.deployment_branch_policy = {
+        protected_branches: cur.deployment_branch_policy.protected_branches,
+        custom_branch_policies: cur.deployment_branch_policy.custom_branch_policies,
+      };
+    }
     if (reviewers) {
       body.reviewers = reviewers.split(',').map((r) => {
         const [type, id] = r.split(':');
         return { type, id: Number(id) };
       });
-      if (prevent === 'true') body.prevent_self_review = true;
     }
+    if (prevent === 'true' && (body.reviewers || []).length) body.prevent_self_review = true;
     if (branchPolicy === 'true') {
       body.deployment_branch_policy = { protected_branches: false, custom_branch_policies: true };
     }
     process.stdout.write(JSON.stringify(body));
-  " "$reviewers" "$prevent" "$branch_policy"
+  " "$current" "$reviewers" "$prevent" "$branch_policy"
 }
 
 gh_configure_environment() {
@@ -166,10 +196,23 @@ gh_configure_environment() {
     done
   fi
 
+  local current
+  current=$(gh_current_environment "$repo" "$env")
+
+  if [[ -z "$resolved" && "$PREVENT_SELF_REVIEW" != "true" && "$BRANCH_POLICY" != "true" ]]; then
+    if [[ "$current" == "{}" ]]; then
+      gh api -X PUT "repos/${repo}/environments/${env}" --silent
+      echo "  ${env}: environment created"
+    else
+      echo "  ${env}: exists — no options given, left unchanged"
+    fi
+    return 0
+  fi
+
   local body
-  body=$(gh_env_body "$resolved" "$PREVENT_SELF_REVIEW" "$BRANCH_POLICY")
+  body=$(gh_env_body "$current" "$resolved" "$PREVENT_SELF_REVIEW" "$BRANCH_POLICY")
   printf '%s' "$body" | gh api -X PUT "repos/${repo}/environments/${env}" --input - --silent
-  echo "  ${env}: environment configured"
+  echo "  ${env}: environment configured (unspecified settings preserved)"
 
   if [[ "$BRANCH_POLICY" == "true" ]]; then
     local existing
