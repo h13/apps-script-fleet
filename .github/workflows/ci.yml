@@ -122,6 +122,22 @@ jobs:
 
           [ "$FAILURES" -eq 0 ] || { echo "::error::${FAILURES} self-test case(s) failed"; exit 1; }
 
+  renovate_optin_check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The automerged lockfile refresh bypasses Renovate's minimumReleaseAge,
+      # so the opt-in is only safe with a resolution-side cooling-off.
+      - name: lockfile-automerge opt-in requires a pnpm cooling-off
+        run: |
+          if grep -q "lockfile-automerge" renovate.json \
+            && ! grep -Eq "^minimumReleaseAge: *[1-9]" pnpm-workspace.yaml; then
+            echo "::error::renovate.json opts into lockfile-automerge but pnpm-workspace.yaml sets no minimumReleaseAge."
+            exit 1
+          fi
+          echo "OK"
+
   templatesyncignore_check:
     if: github.event.repository.is_template == true
     runs-on: ubuntu-latest
