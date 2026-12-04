@@ -147,8 +147,11 @@ gh_ensure_environment() {
   local env="$1"
   local repo
   repo=$(gh repo view --json nameWithOwner -q '.nameWithOwner')
-  # Create environment if it doesn't exist (idempotent PUT)
-  gh api -X PUT "repos/${repo}/environments/${env}" --silent 2>/dev/null || true
+  # PUT replaces the environment's protection settings, so only create when
+  # the environment does not exist yet.
+  if ! gh api "repos/${repo}/environments/${env}" --silent 2>/dev/null; then
+    gh api -X PUT "repos/${repo}/environments/${env}" --silent 2>/dev/null || true
+  fi
 }
 
 setup_github() {
