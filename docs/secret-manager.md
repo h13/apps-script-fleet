@@ -146,7 +146,9 @@ of the org and cannot express any of the conditions above. CI-only mode
 therefore requires the Secret Manager + WIF path. Keep the legacy path only
 for air-gapped Permissive setups.
 
-> **To be field-verified** (tracked in the template repo, issue #193): the
+> **To be field-verified** (tracked in
+> [h13/apps-script-fleet#212](https://github.com/h13/apps-script-fleet/issues/212)):
+> the
 > `workflow_ref` / `event_name` / `environment` claims of a
 > `workflow_run`-started job and the deployment-branch-policy evaluation ref
 > (`main`) match GitHub's documented behaviour but have not yet been confirmed

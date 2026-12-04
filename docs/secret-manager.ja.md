@@ -148,7 +148,8 @@ legacy の `CLASPRC_JSON` org secret は org 内の任意リポの任意ワー�
 Manager + WIF 経路が必須です。legacy 経路はエアギャップ環境の Permissive
 構成にのみ残してください。
 
-> **実機検証が未了**(テンプレリポの issue #193 で追跡):`workflow_run`
+> **実機検証が未了**([h13/apps-script-fleet#212](https://github.com/h13/apps-script-fleet/issues/212)
+> で追跡):`workflow_run`
 > 起動ジョブの `workflow_ref` / `event_name` / `environment` クレームと、
 > deployment branch policy の評価 ref が `main` になる挙動は GitHub の
 > ドキュメントどおりですが、実トークンでの確認はまだです。境界に依存する
