@@ -1,3 +1,7 @@
+# Supply-chain cooling-off: resolution skips versions younger than 7 days,
+# matching the Renovate preset's minimumReleaseAge. Required before this repo
+# opts into renovate-config's lockfile-automerge preset.
+minimumReleaseAge: 10080
 allowBuilds:
   # @parcel/watcher (transitive dep via jest 30.5) installs its
   # platform-specific native binary for filesystem watching.
