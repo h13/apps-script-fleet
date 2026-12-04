@@ -44,7 +44,7 @@ jobs:
           # must not silently fall back to vars.
           err=$(mktemp)
           if ! props=$(gh api "repos/${GITHUB_REPOSITORY}/properties/values" 2>"$err"); then
-            if [[ "$OWNER_TYPE" != "Organization" ]] && grep -q "HTTP 404" "$err"; then
+            if [[ "$OWNER_TYPE" == "User" ]] && grep -q "HTTP 404" "$err"; then
               props="[]"
             else
               echo "::error::custom property resolution failed:"
