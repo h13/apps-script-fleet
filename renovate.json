@@ -1,4 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>h13/renovate-config"]
+  "extends": [
+    "github>h13/renovate-config",
+    "github>h13/renovate-config:lockfile-automerge"
+  ]
 }
