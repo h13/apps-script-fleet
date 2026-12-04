@@ -56,15 +56,18 @@ jobs:
       - name: Enforce web app access policy
         env:
           GH_TOKEN: ${{ github.token }}
+          OWNER_TYPE: ${{ github.event.repository.owner.type }}
           WEBAPP_ACCESS_POLICY_VAR: ${{ vars.WEBAPP_ACCESS_POLICY }}
           WEBAPP_EXECUTE_AS_POLICY_VAR: ${{ vars.WEBAPP_EXECUTE_AS_POLICY }}
           WEBAPP_POLICY_HELP_URL: ${{ vars.WEBAPP_POLICY_HELP_URL }}
         run: |
-          # Fail closed on resolution errors. HTTP 404 = custom properties
-          # unavailable (user-owned repo) → fall back to vars.
+          # Fail closed on resolution errors. HTTP 404 means custom properties
+          # are unavailable, which is expected only on user-owned repos — an
+          # org repo may carry its policy solely in properties, so a 404 there
+          # must not silently fall back to vars.
           err=$(mktemp)
           if ! props=$(gh api "repos/${GITHUB_REPOSITORY}/properties/values" 2>"$err"); then
-            if grep -q "HTTP 404" "$err"; then
+            if [[ "$OWNER_TYPE" != "Organization" ]] && grep -q "HTTP 404" "$err"; then
               props="[]"
             else
               echo "::error::custom property resolution failed:"

@@ -79,9 +79,11 @@ CI definitions, so the script stays platform-neutral and template-synced.
   (CD default) the gate rewrites the manifest as the exact object it parsed,
   so duplicate JSON keys cannot show the gate one value and the Apps Script
   API another.
-- **Resolution fails closed.** A custom-property API error (other than 404 =
-  properties unavailable) or an invalid payload fails the deploy instead of
-  silently falling back.
+- **Resolution fails closed.** A custom-property API error or an invalid
+  payload fails the deploy instead of silently falling back. The only
+  exception is HTTP 404 on a **user-owned** repo (custom properties
+  unavailable) — on an org repo, where the policy may live solely in
+  properties, a 404 also fails the deploy.
 - **`ci.yml` PR check — advisory only.** It gives early feedback, but a PR can
   modify its own CI definition, so it does not count as a control.
 - **Residual risk (GitHub)**: build scripts and hooks from the deployed branch
