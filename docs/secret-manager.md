@@ -83,15 +83,21 @@ gcloud iam workload-identity-pools providers update-oidc github \
 ```
 
 GitLab. There is no `workflow_run` equivalent; the reviewed-definition
-guarantee comes from `ref_protected` (protected refs only accept reviewed
-merges when combined with control 3) plus the `environment` claim:
+guarantee comes from pinning `ref` to `dev` / `main`, from `ref_protected`
+(protected refs only accept reviewed merges when combined with control 3) and
+from the `environment` claim. The pin matters: a project Maintainer can mark
+**any** branch protected, so `ref_protected` alone lets every Maintainer in
+the group mint a token from a branch they protected themselves — protecting
+`dev` / `main` at group level does not close that path:
 
 ```bash
 gcloud iam workload-identity-pools providers update-oidc gitlab \
   --location=global --workload-identity-pool=apps-script-fleet \
   --attribute-mapping="google.subject=assertion.sub,attribute.project_path=assertion.project_path,attribute.namespace_path=assertion.namespace_path,attribute.environment=assertion.environment" \
-  --attribute-condition="(assertion.namespace_path == '${GROUP}' || assertion.namespace_path.startsWith('${GROUP}/')) && assertion.ref_protected == 'true' && assertion.environment in ['development', 'production']"
+  --attribute-condition="(assertion.namespace_path == '${GROUP}' || assertion.namespace_path.startsWith('${GROUP}/')) && assertion.ref_type == 'branch' && assertion.ref in ['dev', 'main'] && assertion.ref_protected == 'true' && assertion.environment in ['development', 'production']"
 ```
+
+(The GitLab `ref` claim is the bare branch name — no `refs/heads/` prefix.)
 
 Grant `secretAccessor` on the `environment` attribute instead of the org/group
 attribute (replaces the §4 bindings — remove those if present):
@@ -188,7 +194,8 @@ attribute condition", or blocked before a token exists):
 
 GitLab mirror: a job on an unprotected ref (any `environment`) must fail
 `ref_protected`; a job on a protected ref without `environment:` must fail the
-`environment` condition.
+`environment` condition; and a job claiming `environment: production` on a
+**protected branch other than `dev` / `main`** must fail the `ref` condition.
 
 ## One-Time Organization Setup
 

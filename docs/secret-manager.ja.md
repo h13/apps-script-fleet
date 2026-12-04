@@ -84,15 +84,23 @@ gcloud iam workload-identity-pools providers update-oidc github \
 ```
 
 GitLab。`workflow_run` に相当する仕組みは無いため、「レビュー済み定義」の
-保証は `ref_protected`(要件 3 と組み合わせることで保護 ref = レビュー済み
-マージのみ)+ `environment` クレームで構成します:
+保証は `ref` の `dev` / `main` 固定 + `ref_protected`(要件 3 と組み合わせる
+ことで保護 ref = レビュー済みマージのみ)+ `environment` クレームで構成
+します。ref の固定が重要なのは、プロジェクトの Maintainer は**任意の**
+ブランチを protected にできるため: `ref_protected` だけでは、group 内の
+どのプロジェクトの Maintainer でも自分で保護したブランチからトークンを
+取得できてしまい、group レベルで `dev` / `main` を保護してもこの経路は
+塞げません:
 
 ```bash
 gcloud iam workload-identity-pools providers update-oidc gitlab \
   --location=global --workload-identity-pool=apps-script-fleet \
   --attribute-mapping="google.subject=assertion.sub,attribute.project_path=assertion.project_path,attribute.namespace_path=assertion.namespace_path,attribute.environment=assertion.environment" \
-  --attribute-condition="(assertion.namespace_path == '${GROUP}' || assertion.namespace_path.startsWith('${GROUP}/')) && assertion.ref_protected == 'true' && assertion.environment in ['development', 'production']"
+  --attribute-condition="(assertion.namespace_path == '${GROUP}' || assertion.namespace_path.startsWith('${GROUP}/')) && assertion.ref_type == 'branch' && assertion.ref in ['dev', 'main'] && assertion.ref_protected == 'true' && assertion.environment in ['development', 'production']"
 ```
+
+(GitLab の `ref` claim はブランチ名そのもの — `refs/heads/` プレフィックスは
+付きません。)
 
 `secretAccessor` は org/group 属性ではなく `environment` 属性に付与します
 (§4 のバインディングを置き換えます — 既存のものがあれば削除):
@@ -186,7 +194,9 @@ attribute condition"、またはトークン発行前にブロック):
 
 GitLab 版: 非保護 ref 上のジョブ(`environment` の有無を問わず)は
 `ref_protected` で失敗し、保護 ref 上でも `environment:` 無しのジョブは
-`environment` 条件で失敗すること。
+`environment` 条件で失敗すること。さらに **`dev` / `main` 以外の保護
+ブランチ**上で `environment: production` を宣言したジョブは `ref` 条件で
+失敗すること。
 
 ## 一度きりの組織セットアップ
 
