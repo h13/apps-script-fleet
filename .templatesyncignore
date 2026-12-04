@@ -15,6 +15,9 @@
 :!.stylelintrc.json
 :!.editorconfig
 :!renovate.json
+# pnpm-workspace.yaml carries minimumReleaseAge, the prerequisite for the
+# lockfile-automerge opt-in in renovate.json — the two must sync together.
+:!pnpm-workspace.yaml
 
 # Git hooks
 :!.husky/pre-commit
