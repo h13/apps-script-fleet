@@ -29,7 +29,7 @@
     "htmlhint": "1.9.2",
     "husky": "9.1.7",
     "jest": "30.5.2",
-    "lint-staged": "17.6.2",
+    "lint-staged": "17.6.3",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
     "postcss-html": "2.0.1",
