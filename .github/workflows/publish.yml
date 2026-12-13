@@ -13,4 +13,4 @@ permissions:
 
 jobs:
   publish:
-    uses: h13/.github/.github/workflows/publish-node.yml@1e41d76a661e2835b0cf9df2c85d588f9f0308f7 # v3.0.0
+    uses: h13/.github/.github/workflows/publish-node.yml@c807de1510e8d223f352555ddcbf6a1a78fe51eb # v3.1.0
